@@ -1,0 +1,136 @@
+# api-gateway is stateless (no relational database or Flyway migrations).
+# Redis is used only for optional edge rate-limiting buckets.
+server:
+  port: 8080
+  shutdown: graceful
+
+spring:
+  application:
+    name: api-gateway
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8088/realms/ecommerce/protocol/openid-connect/certs}
+  cloud:
+    gateway:
+      server:
+        webflux:
+          routes:
+            - id: customer-service
+              uri: ${CUSTOMER_SERVICE_URL:http://localhost:8081}
+              predicates:
+                - Path=/api/v1/customers/**
+            - id: catalog-service
+              uri: ${CATALOG_SERVICE_URL:http://localhost:8082}
+              predicates:
+                - Path=/api/v1/products/**,/api/v1/categories/**
+            - id: inventory-service
+              uri: ${INVENTORY_SERVICE_URL:http://localhost:8083}
+              predicates:
+                - Path=/api/v1/inventory/**
+            - id: cart-service
+              uri: ${CART_SERVICE_URL:http://localhost:8084}
+              predicates:
+                - Path=/api/v1/carts/**
+            - id: pricing-service
+              uri: ${PRICING_SERVICE_URL:http://localhost:8085}
+              predicates:
+                - Path=/api/v1/pricing/**
+            - id: promotion-service
+              uri: ${PROMOTION_SERVICE_URL:http://localhost:8086}
+              predicates:
+                - Path=/api/v1/promotions/**
+            - id: order-service
+              uri: ${ORDER_SERVICE_URL:http://localhost:8087}
+              predicates:
+                - Path=/api/v1/orders/**
+            - id: payment-service
+              uri: ${PAYMENT_SERVICE_URL:http://localhost:8089}
+              predicates:
+                - Path=/api/v1/payments/**
+            - id: shipping-service
+              uri: ${SHIPPING_SERVICE_URL:http://localhost:8090}
+              predicates:
+                - Path=/api/v1/shipments/**
+            - id: review-service
+              uri: ${REVIEW_SERVICE_URL:http://localhost:8092}
+              predicates:
+                - Path=/api/v1/reviews/**
+            - id: search-service
+              uri: ${SEARCH_SERVICE_URL:http://localhost:8093}
+              predicates:
+                - Path=/api/v1/search/**
+            - id: admin-service
+              uri: ${ADMIN_SERVICE_URL:http://localhost:8094}
+              predicates:
+                - Path=/api/v1/admin/**
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: when_authorized
+  health:
+    livenessstate:
+      enabled: true
+    readinessstate:
+      enabled: true
+  tracing:
+    sampling:
+      probability: ${OTEL_TRACES_SAMPLER_ARG:0.1}
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:http://localhost:4318}/v1/traces
+
+springdoc:
+  swagger-ui:
+    enabled: false
+
+logging:
+  level:
+    com.ecommerce: INFO
+  # Structured JSON logging is configured via common-observability logback-spring.xml for non-local/non-test profiles.
+
+---
+spring:
+  config:
+    activate:
+      on-profile: local
+springdoc:
+  swagger-ui:
+    enabled: true
+management:
+  tracing:
+    sampling:
+      probability: 1.0
+logging:
+  level:
+    com.ecommerce: DEBUG
+
+---
+spring:
+  config:
+    activate:
+      on-profile: test
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration
+      - org.springframework.boot.data.redis.autoconfigure.DataRedisReactiveAutoConfiguration
+management:
+  tracing:
+    enabled: false

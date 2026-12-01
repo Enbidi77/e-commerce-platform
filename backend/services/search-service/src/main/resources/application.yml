@@ -1,0 +1,84 @@
+# search-service is a read-only CQRS projection backed solely by Elasticsearch
+# (index alias: products -> versioned index products_v1) and Kafka events.
+# No PostgreSQL or Flyway migrations are used per docs/architecture/data-ownership.md.
+server:
+  port: 8093
+  shutdown: graceful
+
+spring:
+  application:
+    name: search-service
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
+  elasticsearch:
+    uris: ${ELASTICSEARCH_URIS:http://localhost:9200}
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      group-id: search-service
+      auto-offset-reset: earliest
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8088/realms/ecommerce/protocol/openid-connect/certs}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: when_authorized
+  health:
+    livenessstate:
+      enabled: true
+    readinessstate:
+      enabled: true
+  tracing:
+    sampling:
+      probability: ${OTEL_TRACES_SAMPLER_ARG:0.1}
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:http://localhost:4318}/v1/traces
+
+springdoc:
+  swagger-ui:
+    enabled: false
+
+logging:
+  level:
+    com.ecommerce: INFO
+
+---
+spring:
+  config:
+    activate:
+      on-profile: local
+springdoc:
+  swagger-ui:
+    enabled: true
+management:
+  tracing:
+    sampling:
+      probability: 1.0
+logging:
+  level:
+    com.ecommerce: DEBUG
+
+---
+spring:
+  config:
+    activate:
+      on-profile: test
+management:
+  tracing:
+    enabled: false
+  health:
+    elasticsearch:
+      enabled: false
