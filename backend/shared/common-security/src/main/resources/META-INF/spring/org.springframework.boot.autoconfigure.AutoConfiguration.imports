@@ -1,0 +1,3 @@
+com.ecommerce.common.security.SecuritySupportAutoConfiguration
+com.ecommerce.common.security.servlet.ServletSecuritySupportAutoConfiguration
+com.ecommerce.common.security.reactive.ReactiveSecuritySupportAutoConfiguration

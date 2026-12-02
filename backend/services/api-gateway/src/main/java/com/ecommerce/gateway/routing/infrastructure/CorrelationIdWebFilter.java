@@ -13,8 +13,8 @@ import org.springframework.web.server.WebFilterChain;
 import reactor.core.publisher.Mono;
 
 /**
- * Ensures every incoming request carries a safe {@code X-Correlation-Id} header
- * and echoes it back on the HTTP response.
+ * Ensures every incoming request carries a safe {@code X-Correlation-Id} header,
+ * strips untrusted internal headers at the edge, and echoes the correlation ID on responses.
  */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE)
@@ -28,7 +28,12 @@ public class CorrelationIdWebFilter implements WebFilter {
         String correlationId = isSafe(incoming) ? incoming : UUID.randomUUID().toString();
 
         ServerHttpRequest mutatedRequest = exchange.getRequest().mutate()
-                .headers(headers -> headers.set(CorrelationConstants.HEADER_CORRELATION_ID, correlationId))
+                .headers(headers -> {
+                    headers.set(CorrelationConstants.HEADER_CORRELATION_ID, correlationId);
+                    headers.remove("X-Internal-User-Id");
+                    headers.remove("X-Internal-Roles");
+                    headers.remove("X-Forwarded-User");
+                })
                 .build();
 
         exchange.getResponse().getHeaders().set(CorrelationConstants.HEADER_CORRELATION_ID, correlationId);

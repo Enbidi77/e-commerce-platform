@@ -1,14 +1,14 @@
 package com.ecommerce.order.checkout.api;
 
+import com.ecommerce.common.security.CurrentUser;
+import com.ecommerce.common.security.PlatformRole;
+import com.ecommerce.common.security.SecurityContextHelper;
 import com.ecommerce.order.checkout.application.OrderCheckoutService;
 import com.ecommerce.order.checkout.domain.OrderAggregate;
 import java.math.BigDecimal;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -29,16 +29,13 @@ public class OrderController {
 
     @GetMapping("/{orderId}")
     @PreAuthorize("hasAnyRole('CUSTOMER', 'SUPPORT', 'ADMIN')")
-    public ResponseEntity<OrderSummaryResponse> getOrder(
-            @PathVariable String orderId,
-            @AuthenticationPrincipal Jwt jwt,
-            Authentication authentication) {
+    public ResponseEntity<OrderSummaryResponse> getOrder(@PathVariable String orderId) {
+        CurrentUser currentUser = SecurityContextHelper.requireCurrentUser();
         return orderService.findOrder(orderId)
                 .map(order -> {
-                    boolean privileged = authentication.getAuthorities().stream()
-                            .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority())
-                                    || "ROLE_SUPPORT".equals(a.getAuthority()));
-                    if (!privileged && !order.isOwnedBy(jwt.getSubject())) {
+                    boolean privileged = currentUser.hasRole(PlatformRole.ADMIN)
+                            || currentUser.hasRole(PlatformRole.SUPPORT);
+                    if (!privileged && !order.isOwnedBy(currentUser.subject())) {
                         throw new AccessDeniedException("Order belongs to another customer");
                     }
                     return ResponseEntity.ok(OrderSummaryResponse.from(order));

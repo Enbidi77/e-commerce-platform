@@ -72,4 +72,29 @@ public final class TestJwtFactory {
     public static JwtRequestPostProcessor adminRequest(String adminId) {
         return jwtRequest(adminId, PlatformRole.ADMIN);
     }
+
+    public static Jwt serviceClientJwt(String clientId, String... scopes) {
+        Instant now = Instant.now();
+        String scopeClaim = String.join(" ", scopes);
+        return Jwt.withTokenValue("mock-s2s-jwt-" + clientId)
+                .header("alg", "RS256")
+                .header("typ", "JWT")
+                .subject("service-account-" + clientId)
+                .issuer(DEFAULT_ISSUER)
+                .issuedAt(now)
+                .expiresAt(now.plusSeconds(3600))
+                .claim("azp", clientId)
+                .claim("client_id", clientId)
+                .claim("scope", scopeClaim)
+                .build();
+    }
+
+    public static JwtRequestPostProcessor serviceClientRequest(String clientId, String... scopes) {
+        Collection<GrantedAuthority> scopeAuthorities = Arrays.stream(scopes)
+                .map(scope -> (GrantedAuthority) new SimpleGrantedAuthority("SCOPE_" + scope))
+                .toList();
+        return SecurityMockMvcRequestPostProcessors.jwt()
+                .jwt(serviceClientJwt(clientId, scopes))
+                .authorities(scopeAuthorities);
+    }
 }

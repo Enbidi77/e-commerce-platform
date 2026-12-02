@@ -11,6 +11,7 @@ COPY services/inventory-service services/inventory-service
 RUN chmod +x mvnw \
     && ./mvnw -B -N install -DskipTests \
     && ./mvnw -B -f shared/common-observability/pom.xml install -DskipTests \
+    && ./mvnw -B -f shared/common-security/pom.xml install -DskipTests \
     && ./mvnw -B -f shared/common-messaging/pom.xml install -DskipTests \
     && ./mvnw -B -f shared/common-security-test/pom.xml install -DskipTests \
     && ./mvnw -B -f services/inventory-service/pom.xml package -DskipTests

@@ -79,4 +79,13 @@ class PlatformArchitectureTest {
         PlatformArchitectureRules.monetaryFieldsMustNotUseFloatingPoint().check(allPlatformClasses);
         PlatformArchitectureRules.monetaryMethodsMustNotReturnOrAcceptFloatingPoint().check(allPlatformClasses);
     }
+
+    @Test
+    void securityHygieneRulesAreEnforced() {
+        PlatformArchitectureRules.noWildcardCrossOriginOnClasses().check(allPlatformClasses);
+        PlatformArchitectureRules.noWildcardCrossOriginOnMethods().check(allPlatformClasses);
+        PlatformArchitectureRules.restControllersMustResideInApiPackage().check(serviceClasses);
+        PlatformArchitectureRules.securityConfigurationsMustResideInConfigurationOrInfrastructure().check(serviceClasses);
+        PlatformArchitectureRules.domainLayerMustNotDependOnSpringSecurity().check(serviceClasses);
+    }
 }

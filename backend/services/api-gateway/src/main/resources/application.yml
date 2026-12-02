@@ -1,8 +1,31 @@
 # api-gateway is stateless (no relational database or Flyway migrations).
-# Redis is used only for optional edge rate-limiting buckets.
+# Redis is used for edge rate-limiting buckets (disabled in 'test' profile).
 server:
   port: 8080
   shutdown: graceful
+
+ecommerce:
+  gateway:
+    cors:
+      allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000,http://127.0.0.1:3000}
+      allowed-methods:
+        - GET
+        - POST
+        - PUT
+        - PATCH
+        - DELETE
+        - OPTIONS
+      allowed-headers:
+        - Authorization
+        - Content-Type
+        - X-Correlation-Id
+        - Idempotency-Key
+      exposed-headers:
+        - X-Correlation-Id
+      allow-credentials: true
+      max-age-seconds: 3600
+    request-limits:
+      max-content-length-bytes: ${GATEWAY_MAX_REQUEST_BYTES:2097152}
 
 spring:
   application:
@@ -18,60 +41,209 @@ spring:
     oauth2:
       resourceserver:
         jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8088/realms/ecommerce}
           jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8088/realms/ecommerce/protocol/openid-connect/certs}
   cloud:
     gateway:
       server:
         webflux:
+          default-filters:
+            - RemoveRequestHeader=Cookie
           routes:
             - id: customer-service
               uri: ${CUSTOMER_SERVICE_URL:http://localhost:8081}
               predicates:
                 - Path=/api/v1/customers/**
+              filters:
+                - name: RequestRateLimiter
+                  args:
+                    redis-rate-limiter.replenishRate: 50
+                    redis-rate-limiter.burstCapacity: 100
+                    key-resolver: "#{@clientIpOrPrincipalKeyResolver}"
+                - name: CircuitBreaker
+                  args:
+                    name: customerServiceCb
+                    fallbackUri: forward:/fallback/customer-service
             - id: catalog-service
               uri: ${CATALOG_SERVICE_URL:http://localhost:8082}
               predicates:
                 - Path=/api/v1/products/**,/api/v1/categories/**
+              filters:
+                - name: RequestRateLimiter
+                  args:
+                    redis-rate-limiter.replenishRate: 200
+                    redis-rate-limiter.burstCapacity: 400
+                    key-resolver: "#{@clientIpOrPrincipalKeyResolver}"
+                - name: CircuitBreaker
+                  args:
+                    name: catalogServiceCb
+                    fallbackUri: forward:/fallback/catalog-service
             - id: inventory-service
               uri: ${INVENTORY_SERVICE_URL:http://localhost:8083}
               predicates:
                 - Path=/api/v1/inventory/**
+              filters:
+                - name: RequestRateLimiter
+                  args:
+                    redis-rate-limiter.replenishRate: 100
+                    redis-rate-limiter.burstCapacity: 200
+                    key-resolver: "#{@clientIpOrPrincipalKeyResolver}"
+                - name: CircuitBreaker
+                  args:
+                    name: inventoryServiceCb
+                    fallbackUri: forward:/fallback/inventory-service
             - id: cart-service
               uri: ${CART_SERVICE_URL:http://localhost:8084}
               predicates:
                 - Path=/api/v1/carts/**
+              filters:
+                - name: RequestRateLimiter
+                  args:
+                    redis-rate-limiter.replenishRate: 150
+                    redis-rate-limiter.burstCapacity: 300
+                    key-resolver: "#{@clientIpOrPrincipalKeyResolver}"
+                - name: CircuitBreaker
+                  args:
+                    name: cartServiceCb
+                    fallbackUri: forward:/fallback/cart-service
             - id: pricing-service
               uri: ${PRICING_SERVICE_URL:http://localhost:8085}
               predicates:
                 - Path=/api/v1/pricing/**
+              filters:
+                - name: RequestRateLimiter
+                  args:
+                    redis-rate-limiter.replenishRate: 100
+                    redis-rate-limiter.burstCapacity: 200
+                    key-resolver: "#{@clientIpOrPrincipalKeyResolver}"
+                - name: CircuitBreaker
+                  args:
+                    name: pricingServiceCb
+                    fallbackUri: forward:/fallback/pricing-service
             - id: promotion-service
               uri: ${PROMOTION_SERVICE_URL:http://localhost:8086}
               predicates:
                 - Path=/api/v1/promotions/**
+              filters:
+                - name: RequestRateLimiter
+                  args:
+                    redis-rate-limiter.replenishRate: 100
+                    redis-rate-limiter.burstCapacity: 200
+                    key-resolver: "#{@clientIpOrPrincipalKeyResolver}"
+                - name: CircuitBreaker
+                  args:
+                    name: promotionServiceCb
+                    fallbackUri: forward:/fallback/promotion-service
             - id: order-service
               uri: ${ORDER_SERVICE_URL:http://localhost:8087}
               predicates:
                 - Path=/api/v1/orders/**
+              filters:
+                - name: RequestRateLimiter
+                  args:
+                    redis-rate-limiter.replenishRate: 50
+                    redis-rate-limiter.burstCapacity: 100
+                    key-resolver: "#{@clientIpOrPrincipalKeyResolver}"
+                - name: CircuitBreaker
+                  args:
+                    name: orderServiceCb
+                    fallbackUri: forward:/fallback/order-service
             - id: payment-service
               uri: ${PAYMENT_SERVICE_URL:http://localhost:8089}
               predicates:
-                - Path=/api/v1/payments/**
+                - Path=/api/v1/payments/**,/api/v1/webhooks/payments/**
+              filters:
+                - name: RequestRateLimiter
+                  args:
+                    redis-rate-limiter.replenishRate: 50
+                    redis-rate-limiter.burstCapacity: 100
+                    key-resolver: "#{@clientIpOrPrincipalKeyResolver}"
+                - name: CircuitBreaker
+                  args:
+                    name: paymentServiceCb
+                    fallbackUri: forward:/fallback/payment-service
             - id: shipping-service
               uri: ${SHIPPING_SERVICE_URL:http://localhost:8090}
               predicates:
                 - Path=/api/v1/shipments/**
+              filters:
+                - name: RequestRateLimiter
+                  args:
+                    redis-rate-limiter.replenishRate: 50
+                    redis-rate-limiter.burstCapacity: 100
+                    key-resolver: "#{@clientIpOrPrincipalKeyResolver}"
+                - name: CircuitBreaker
+                  args:
+                    name: shippingServiceCb
+                    fallbackUri: forward:/fallback/shipping-service
+            - id: notification-service
+              uri: ${NOTIFICATION_SERVICE_URL:http://localhost:8091}
+              predicates:
+                - Path=/api/v1/notifications/**
+              filters:
+                - name: RequestRateLimiter
+                  args:
+                    redis-rate-limiter.replenishRate: 30
+                    redis-rate-limiter.burstCapacity: 60
+                    key-resolver: "#{@clientIpOrPrincipalKeyResolver}"
+                - name: CircuitBreaker
+                  args:
+                    name: notificationServiceCb
+                    fallbackUri: forward:/fallback/notification-service
             - id: review-service
               uri: ${REVIEW_SERVICE_URL:http://localhost:8092}
               predicates:
                 - Path=/api/v1/reviews/**
+              filters:
+                - name: RequestRateLimiter
+                  args:
+                    redis-rate-limiter.replenishRate: 100
+                    redis-rate-limiter.burstCapacity: 200
+                    key-resolver: "#{@clientIpOrPrincipalKeyResolver}"
+                - name: CircuitBreaker
+                  args:
+                    name: reviewServiceCb
+                    fallbackUri: forward:/fallback/review-service
             - id: search-service
               uri: ${SEARCH_SERVICE_URL:http://localhost:8093}
               predicates:
                 - Path=/api/v1/search/**
+              filters:
+                - name: RequestRateLimiter
+                  args:
+                    redis-rate-limiter.replenishRate: 200
+                    redis-rate-limiter.burstCapacity: 400
+                    key-resolver: "#{@clientIpOrPrincipalKeyResolver}"
+                - name: CircuitBreaker
+                  args:
+                    name: searchServiceCb
+                    fallbackUri: forward:/fallback/search-service
             - id: admin-service
               uri: ${ADMIN_SERVICE_URL:http://localhost:8094}
               predicates:
                 - Path=/api/v1/admin/**
+              filters:
+                - name: RequestRateLimiter
+                  args:
+                    redis-rate-limiter.replenishRate: 30
+                    redis-rate-limiter.burstCapacity: 60
+                    key-resolver: "#{@clientIpOrPrincipalKeyResolver}"
+                - name: CircuitBreaker
+                  args:
+                    name: adminServiceCb
+                    fallbackUri: forward:/fallback/admin-service
+
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        slidingWindowSize: 10
+        failureRateThreshold: 50
+        waitDurationInOpenState: 10s
+  timelimiter:
+    configs:
+      default:
+        timeoutDuration: 5s
 
 management:
   endpoints:
@@ -104,7 +276,6 @@ springdoc:
 logging:
   level:
     com.ecommerce: INFO
-  # Structured JSON logging is configured via common-observability logback-spring.xml for non-local/non-test profiles.
 
 ---
 spring:

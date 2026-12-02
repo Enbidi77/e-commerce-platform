@@ -11,6 +11,7 @@ COPY services/order-service services/order-service
 RUN chmod +x mvnw \
     && ./mvnw -B -N install -DskipTests \
     && ./mvnw -B -f shared/common-observability/pom.xml install -DskipTests \
+    && ./mvnw -B -f shared/common-security/pom.xml install -DskipTests \
     && ./mvnw -B -f shared/common-messaging/pom.xml install -DskipTests \
     && ./mvnw -B -f shared/common-security-test/pom.xml install -DskipTests \
     && ./mvnw -B -f services/order-service/pom.xml package -DskipTests

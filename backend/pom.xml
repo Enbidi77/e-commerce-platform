@@ -42,6 +42,7 @@
     <!-- Shared Platform Libraries (non-domain technical contracts only) -->
     <module>shared/common-observability</module>
     <module>shared/common-messaging</module>
+    <module>shared/common-security</module>
     <module>shared/common-security-test</module>
 
     <!-- Bounded-Context Services -->
@@ -112,6 +113,11 @@
       <dependency>
         <groupId>com.ecommerce</groupId>
         <artifactId>common-messaging</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.ecommerce</groupId>
+        <artifactId>common-security</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>

@@ -5,6 +5,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
 import org.springframework.core.task.TaskDecorator;
 
 /**
@@ -19,11 +20,15 @@ public class ObservabilityAutoConfiguration {
         return new MdcTaskDecorator();
     }
 
-    @Bean
+    @Configuration(proxyBeanMethods = false)
     @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
     @ConditionalOnClass(name = "jakarta.servlet.Filter")
-    @ConditionalOnMissingBean(CorrelationIdFilter.class)
-    public CorrelationIdFilter correlationIdFilter() {
-        return new CorrelationIdFilter();
+    static class ServletCorrelationConfiguration {
+
+        @Bean
+        @ConditionalOnMissingBean(CorrelationIdFilter.class)
+        CorrelationIdFilter correlationIdFilter() {
+            return new CorrelationIdFilter();
+        }
     }
 }

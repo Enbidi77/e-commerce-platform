@@ -1,0 +1,289 @@
+{
+  "id": "ecommerce",
+  "realm": "ecommerce",
+  "displayName": "E-Commerce Platform (Local Dev)",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": true,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": true,
+  "editUsernameAllowed": false,
+  "bruteForceProtected": false,
+  "accessTokenLifespan": 3600,
+  "ssoSessionIdleTimeout": 28800,
+  "ssoSessionMaxLifespan": 86400,
+  "roles": {
+    "realm": [
+      {
+        "name": "CUSTOMER",
+        "description": "Authenticated storefront shopper",
+        "composite": false,
+        "clientRole": false
+      },
+      {
+        "name": "SELLER",
+        "description": "Marketplace merchant managing own catalog and fulfillment",
+        "composite": false,
+        "clientRole": false
+      },
+      {
+        "name": "SUPPORT",
+        "description": "Customer support representative with read-only order/shipment lookup",
+        "composite": false,
+        "clientRole": false
+      },
+      {
+        "name": "ADMIN",
+        "description": "Platform administrator with full backoffice access",
+        "composite": false,
+        "clientRole": false
+      }
+    ]
+  },
+  "defaultRole": {
+    "name": "default-roles-ecommerce",
+    "description": "${role_default-roles}",
+    "composite": true,
+    "clientRole": false,
+    "composites": {
+      "realm": [
+        "CUSTOMER"
+      ]
+    }
+  },
+  "clients": [
+    {
+      "clientId": "ecommerce-web",
+      "name": "E-Commerce Web & Mobile SPA",
+      "description": "Public OAuth2 PKCE client for storefront web and mobile apps",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "fullScopeAllowed": true,
+      "redirectUris": [
+        "http://localhost:3000/*",
+        "http://127.0.0.1:3000/*"
+      ],
+      "webOrigins": [
+        "http://localhost:3000",
+        "http://127.0.0.1:3000"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:3000/*"
+      }
+    },
+    {
+      "clientId": "ecommerce-gateway",
+      "name": "API Gateway Confidential Client",
+      "description": "Confidential OAuth2 client for API Gateway edge token relay and introspection",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "ecommerce-gateway-local-secret",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": true,
+      "redirectUris": [
+        "http://localhost:8080/login/oauth2/code/keycloak",
+        "http://localhost:8080/*"
+      ],
+      "webOrigins": [
+        "http://localhost:8080",
+        "http://localhost:3000"
+      ]
+    },
+    {
+      "clientId": "ecommerce-service-client",
+      "name": "Internal Service-to-Service Client",
+      "description": "Confidential client_credentials client for background workers and internal service calls",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "ecommerce-service-local-secret",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": true,
+      "protocolMappers": [
+        {
+          "name": "service-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "ecommerce-internal",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "ecommerce-dev-cli",
+      "name": "Local Development CLI Client",
+      "description": "Local dev and integration test client with Direct Access Grants enabled",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false,
+      "fullScopeAllowed": true,
+      "redirectUris": [
+        "http://localhost:*",
+        "http://127.0.0.1:*"
+      ],
+      "webOrigins": [
+        "+"
+      ]
+    }
+  ],
+  "users": [
+    {
+      "id": "11111111-1111-4111-8111-111111111101",
+      "username": "customer1",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Alice",
+      "lastName": "Shopper",
+      "email": "customer1@ecommerce.local",
+      "requiredActions": [],
+      "attributes": {
+        "customerId": [
+          "11111111-1111-4111-8111-111111111101"
+        ],
+        "persona": [
+          "CUSTOMER"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "DevPass123!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "CUSTOMER"
+      ]
+    },
+    {
+      "id": "11111111-1111-4111-8111-111111111102",
+      "username": "customer2",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Bob",
+      "lastName": "Buyer",
+      "email": "customer2@ecommerce.local",
+      "requiredActions": [],
+      "attributes": {
+        "customerId": [
+          "11111111-1111-4111-8111-111111111102"
+        ],
+        "persona": [
+          "CUSTOMER"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "DevPass123!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "CUSTOMER"
+      ]
+    },
+    {
+      "id": "22222222-2222-4222-8222-222222222201",
+      "username": "seller1",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Sam",
+      "lastName": "Merchant",
+      "email": "seller1@ecommerce.local",
+      "requiredActions": [],
+      "attributes": {
+        "sellerId": [
+          "22222222-2222-4222-8222-222222222201"
+        ],
+        "persona": [
+          "SELLER"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "DevPass123!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "SELLER"
+      ]
+    },
+    {
+      "id": "33333333-3333-4333-8333-333333333301",
+      "username": "support1",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Casey",
+      "lastName": "Support",
+      "email": "support1@ecommerce.local",
+      "requiredActions": [],
+      "attributes": {
+        "persona": [
+          "SUPPORT"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "DevPass123!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "SUPPORT"
+      ]
+    },
+    {
+      "id": "44444444-4444-4444-8444-444444444401",
+      "username": "admin1",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Morgan",
+      "lastName": "Admin",
+      "email": "admin1@ecommerce.local",
+      "requiredActions": [],
+      "attributes": {
+        "persona": [
+          "ADMIN"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "DevPass123!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "ADMIN"
+      ]
+    }
+  ]
+}

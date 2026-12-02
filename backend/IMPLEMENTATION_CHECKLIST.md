@@ -1,10 +1,10 @@
 # Implementation Checklist (Phases 1–6)
 
-This checklist tracks delivery progress across the E-Commerce Microservices Platform. Phase 1 items are updated against verified files and build results.
+This checklist tracks delivery progress across the E-Commerce Microservices Platform. Items are marked `[x]` only after verification against files and automated checks on disk.
 
 ---
 
-## Phase 1 — Platform Foundation, Architecture & Scaffolding
+## Phase 1 — Architecture & Project Foundation
 
 ### 1.1 Build & Repository Foundation
 - [x] Root `backend/pom.xml` (`com.ecommerce:ecommerce-platform:0.1.0-SNAPSHOT`) with Java 21 LTS, Spring Boot `4.1.3`, Spring Cloud `2025.1.5`, Resilience4j `2.4.0`, OpenTelemetry `1.62.0`, Testcontainers `2.0.5`, Springdoc `3.1.1`, MapStruct `1.6.3`, ArchUnit `1.5.1`, Spotless `3.12.0`
@@ -37,22 +37,29 @@ This checklist tracks delivery progress across the E-Commerce Microservices Plat
 - [x] `integration-tests/end-to-end-tests` (Module POM, `README.md`, and `E2EPlatformContractTest` + 1 test)
 
 ### 1.5 Architecture & Engineering Documentation
-- [x] `backend/README.md` & `backend/AGENTS.md` & `backend/IMPLEMENTATION_CHECKLIST.md`
-- [x] `docs/architecture/system-overview.md` (C4 Context & Container Mermaid diagrams)
-- [x] `docs/architecture/service-boundaries.md` (responsibility & dependency matrices, monolith trade-offs)
-- [x] `docs/architecture/communication-patterns.md` (Sync REST + Resilience4j, Kafka Outbox, Checkout Saga)
-- [x] `docs/architecture/event-catalog.md` (Envelope schema & 13 v1 domain events)
-- [x] `docs/architecture/data-ownership.md` (PostgreSQL/Redis/Elasticsearch/MinIO ownership matrix)
-- [x] `docs/architecture/security-model.md` (Keycloak OAuth2/OIDC, RBAC, ownership, webhooks)
-- [x] `docs/architecture/deployment-architecture.md` (Compose vs K8s/Helm, probes, migrations)
-- [x] `docs/architecture/observability-and-slos.md` (OTel, Micrometer, Grafana/Loki, proposed SLOs)
-- [x] `docs/architecture/architecture-decisions/ADR-001` through `ADR-005`
+- [x] `backend/README.md`, `backend/AGENTS.md`, `backend/IMPLEMENTATION_CHECKLIST.md`
+- [x] `docs/architecture/` (`system-overview.md`, `service-boundaries.md`, `communication-patterns.md`, `event-catalog.md`, `data-ownership.md`, `security-model.md`, `deployment-architecture.md`, `observability-and-slos.md`, `ADR-001`–`ADR-005`)
 - [x] `docs/api/api-conventions.md`, `docs/development/local-development.md`, `docs/operations/reliability-and-recovery.md`, `docs/diagrams/checkout-saga.md`
-- [x] Final Phase 1 build & test pass (`.\mvnw.cmd test`) verified across all 20 reactor projects (66 tests passing, 0 failures/errors/skipped)
+- [x] Final Phase 1 build & test pass (`.\mvnw.cmd spotless:check test` — 66/66 tests across 20 reactor projects)
 
 ---
 
-## Phase 2 — Customer, Catalog, Search, Inventory, Cart & Pricing
+## Phase 2 — Infrastructure & Identity
+
+- [x] `infrastructure/compose/docker-compose.yml` with healthchecks, persistent volumes, `ecommerce-net`, and Compose profiles (default core, `search`, `storage`, `observability`, `all`)
+- [x] PostgreSQL 17 isolated databases (`customer_db`..`admin_db`, `keycloak_db`) via `infrastructure/database/init/01-create-databases.sql`
+- [x] Redis 7, Apache Kafka 3.9 (KRaft) + `kafka-init` (`infrastructure/kafka/init-topics.sh` creating 27 topics), Elasticsearch 8 (`search`), MinIO (`storage`), and Observability stack (`otel-collector`, `prometheus`, `loki`, `grafana`)
+- [x] Keycloak 26 realm (`infrastructure/keycloak/ecommerce-realm.json`) with `CUSTOMER`/`SELLER`/`SUPPORT`/`ADMIN` roles, clients (`ecommerce-web`, `ecommerce-gateway`, `ecommerce-service-client`, `ecommerce-dev-cli`), and local dev test users (`customer1`, `customer2`, `seller1`, `support1`, `admin1`)
+- [x] Helper scripts (`infrastructure/scripts/get-dev-token.{ps1,sh}`, `migrate-all.{ps1,sh}`) and updated `.env.example`
+- [x] `shared/common-security` module (Keycloak JWT role/scope converter for servlet & reactive, audience/issuer validation, RFC 9457 `401`/`403` handlers, `CurrentUser` / `SecurityContextHelper`, 10 unit tests) + ArchUnit security hygiene rules (11 `architecture-tests`)
+- [x] `api-gateway` Phase 2 production baseline (explicit external routes blocking `/internal/**`, public vs authenticated routes, explicit CORS, Redis rate limiting + test fallback, request size limit `413`, header sanitization, Resilience4j `503` fallback, 16 WebFlux security/routing tests)
+- [x] All 13 backend services upgraded with `common-security`, OAuth2 Resource Server JWT validation (`issuer-uri` + `jwk-set-uri`), `@EnableMethodSecurity`, role/ownership baseline endpoints, aligned `local`/`test` profiles, and `common-security-test` MockMvc security tests (56 service tests total across 14 services)
+- [x] Full reactor `.\mvnw.cmd spotless:check test` verified across 21 reactor projects (96 tests passing, 0 failures/errors/skipped) and Phase 2 docs updated (`README.md`, `local-development.md`, `security-model.md`, `IMPLEMENTATION_CHECKLIST.md`)
+- [x] Independent Phase 2 verification & live Compose/Keycloak/Gateway auth smoke test sign-off (`@verifier`)
+
+---
+
+## Phase 3 — Core Commerce
 
 - [ ] `customer-service`: Profile creation/lookup by Keycloak `sub`, address book CRUD, ownership enforcement
 - [ ] `catalog-service`: Categories, products, SKUs, MinIO media pre-signed URLs, outbox (`ProductCreated`, `ProductUpdated`)
@@ -63,35 +70,28 @@ This checklist tracks delivery progress across the E-Commerce Microservices Plat
 
 ---
 
-## Phase 3 — Promotions, Checkout Saga & Payments
+## Phase 4 — Checkout & Payments
 
-- [ ] `promotion-service`: Campaign & coupon validation, usage limit enforcement, discount calculation
 - [ ] `order-service`: Checkout Saga orchestrator (`POST /api/v1/orders` with `Idempotency-Key`), immutable order snapshots, compensation & stuck-saga recovery, outbox (`OrderPlaced`, `OrderConfirmed`, `OrderCancelled`)
-- [ ] `payment-service`: Payment intents, gateway adapter, idempotency, HMAC webhook verification, refunds, outbox (`PaymentAuthorized`, `PaymentFailed`, `PaymentRefunded`)
-- [ ] `api-gateway`: Full route table, rate limiting, Swagger aggregation, correlation ID & security filters
+- [ ] `payment-service`: Payment intents, mock/gateway adapter, idempotency, HMAC webhook verification, refunds, outbox (`PaymentAuthorized`, `PaymentFailed`, `PaymentRefunded`)
+- [ ] End-to-end checkout happy path and compensation flow verified with outbox relay and Kafka consumers
 
 ---
 
-## Phase 4 — Fulfillment, Notifications, Reviews, Admin & E2E Tests
+## Phase 5 — Extended Features
 
+- [ ] `promotion-service`: Campaign & coupon validation, usage limit enforcement, discount calculation
 - [ ] `shipping-service`: `OrderConfirmed` consumer, carrier integration, tracking updates, webhook verification, outbox (`ShipmentCreated`, `ShipmentDelivered`)
 - [ ] `notification-service`: Idempotent Kafka consumers, template rendering, email/SMS provider adapter, delivery audit
 - [ ] `review-service`: Verified-purchase eligibility projection, review CRUD, moderation workflow
 - [ ] `admin-service`: Backoffice endpoints (`ADMIN`/`SUPPORT`), operational audit log, refund/cancel orchestration
-- [ ] `integration-tests/end-to-end-tests`: Testcontainers full checkout happy path & compensation E2E suite
+- [ ] `integration-tests/end-to-end-tests`: Testcontainers full platform E2E suite
 
 ---
 
-## Phase 5 — Local Infrastructure Stack & Observability Hardening
+## Phase 6 — Production Readiness
 
-- [ ] `docker-compose.yml` for PostgreSQL, Redis, Kafka (KRaft), Elasticsearch, MinIO, Keycloak (realm import), Prometheus, Grafana, Loki, OTel Collector
-- [ ] Grafana dashboards (Gateway/Checkout Golden Signals, Outbox Lag, Kafka DLQ, JVM/HikariCP)
-- [ ] Chaos / fault-injection & contract tests for DLQ replay and outbox recovery
-
----
-
-## Phase 6 — Kubernetes / Helm, Performance & Production Readiness
-
-- [ ] Helm charts per service with HPA, PodDisruptionBudgets, NetworkPolicies, and K8s probes
-- [ ] Load testing (flash-sale inventory contention, checkout throughput, search p95 latency)
-- [ ] Security audit, secret rotation runbooks, backup/restore drills
+- [ ] Grafana dashboards (Gateway/Checkout Golden Signals, Outbox Lag, Kafka DLQ, JVM/HikariCP) and OpenTelemetry end-to-end trace verification
+- [ ] Resilience, chaos/fault-injection (DLQ replay, outbox recovery), and load testing (flash-sale inventory contention, checkout throughput, search p95 latency)
+- [ ] Kubernetes / Helm charts per service with HPA, PodDisruptionBudgets, NetworkPolicies, and K8s probes
+- [ ] Security audit, secret rotation runbooks, and backup/restore drills

@@ -54,6 +54,11 @@ class TestJwtFactoryTest {
         mockMvc.perform(get("/test/me").with(customer))
                 .andExpect(status().isOk())
                 .andExpect(content().string("ok"));
+
+        Jwt serviceJwt = TestJwtFactory.serviceClientJwt("ecommerce-service-client", "inventory.reserve", "orders.read");
+        assertThat(serviceJwt.getClaimAsString("client_id")).isEqualTo("ecommerce-service-client");
+        assertThat(serviceJwt.getClaimAsString("scope")).isEqualTo("inventory.reserve orders.read");
+        assertThat(TestJwtFactory.serviceClientRequest("ecommerce-service-client", "inventory.reserve")).isNotNull();
     }
 
     @RestController

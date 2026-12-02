@@ -11,6 +11,7 @@ COPY services/api-gateway services/api-gateway
 RUN chmod +x mvnw \
     && ./mvnw -B -N install -DskipTests \
     && ./mvnw -B -f shared/common-observability/pom.xml install -DskipTests \
+    && ./mvnw -B -f shared/common-security/pom.xml install -DskipTests \
     && ./mvnw -B -f services/api-gateway/pom.xml package -DskipTests
 
 FROM eclipse-temurin:21-jre-jammy AS runtime

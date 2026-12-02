@@ -70,6 +70,10 @@
     </dependency>
     <dependency>
       <groupId>com.ecommerce</groupId>
+      <artifactId>common-security</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.ecommerce</groupId>
       <artifactId>common-messaging</artifactId>
     </dependency>
     <dependency>

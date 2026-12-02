@@ -7,6 +7,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import reactor.core.publisher.Mono;
 
 /**
  * Exposes baseline edge route catalog for authorized operators.
@@ -23,10 +24,10 @@ public class GatewayStatusController {
 
     @GetMapping("/routes")
     @PreAuthorize("hasRole('ADMIN')")
-    public List<RouteSummaryResponse> routes() {
-        return metadataService.listBaselineRoutes().stream()
+    public Mono<List<RouteSummaryResponse>> routes() {
+        return Mono.fromSupplier(() -> metadataService.listBaselineRoutes().stream()
                 .map(RouteSummaryResponse::from)
-                .toList();
+                .toList());
     }
 
     public record RouteSummaryResponse(

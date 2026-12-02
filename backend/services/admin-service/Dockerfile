@@ -11,6 +11,7 @@ COPY services/admin-service services/admin-service
 RUN chmod +x mvnw \
     && ./mvnw -B -N install -DskipTests \
     && ./mvnw -B -f shared/common-observability/pom.xml install -DskipTests \
+    && ./mvnw -B -f shared/common-security/pom.xml install -DskipTests \
     && ./mvnw -B -f shared/common-security-test/pom.xml install -DskipTests \
     && ./mvnw -B -f services/admin-service/pom.xml package -DskipTests
 

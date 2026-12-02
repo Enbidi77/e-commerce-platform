@@ -1,5 +1,6 @@
 package com.ecommerce.architecture;
 
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.fields;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
@@ -10,12 +11,18 @@ import static com.tngtech.archunit.library.GeneralCodingRules.NO_CLASSES_SHOULD_
 
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaMethod;
+import com.tngtech.archunit.core.domain.properties.HasAnnotations;
 import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
+import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.web.bind.annotation.CrossOrigin;
+import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Reusable ArchUnit rule definitions shared by the live platform verification suite
@@ -169,6 +176,75 @@ final class PlatformArchitectureRules {
                 .should(notUseFloatingPointInSignature())
                 .allowEmptyShould(true)
                 .because("Monetary APIs and domain methods must use BigDecimal, never float/double/Float/Double.");
+    }
+
+    static ArchRule noWildcardCrossOriginOnClasses() {
+        return classes()
+                .that().areAnnotatedWith(CrossOrigin.class)
+                .should(notDeclareWildcardCrossOrigin())
+                .allowEmptyShould(true)
+                .because("Wildcard @CrossOrigin(origins=\"*\") is forbidden; configure explicit CORS origins at api-gateway.");
+    }
+
+    static ArchRule noWildcardCrossOriginOnMethods() {
+        return methods()
+                .that().areAnnotatedWith(CrossOrigin.class)
+                .should(notDeclareWildcardCrossOrigin())
+                .allowEmptyShould(true)
+                .because("Wildcard @CrossOrigin(origins=\"*\") is forbidden; configure explicit CORS origins at api-gateway.");
+    }
+
+    static ArchRule restControllersMustResideInApiPackage() {
+        return classes()
+                .that().areAnnotatedWith(RestController.class)
+                .should().resideInAPackage("..api..")
+                .allowEmptyShould(true)
+                .because("REST controllers must reside in ..api.. packages.");
+    }
+
+    static ArchRule securityConfigurationsMustResideInConfigurationOrInfrastructure() {
+        return classes()
+                .that().areAnnotatedWith(EnableWebSecurity.class)
+                .or().areAnnotatedWith(EnableMethodSecurity.class)
+                .or().areAnnotatedWith("org.springframework.security.config.annotation.web.reactive.EnableWebFluxSecurity")
+                .or().areAnnotatedWith("org.springframework.security.config.annotation.method.configuration.EnableReactiveMethodSecurity")
+                .should().resideInAnyPackage("..configuration..", "..infrastructure..")
+                .allowEmptyShould(true)
+                .because("Security configuration classes must live in ..configuration.. or ..infrastructure.. packages.");
+    }
+
+    static ArchRule domainLayerMustNotDependOnSpringSecurity() {
+        return noClasses()
+                .that().resideInAPackage("..domain..")
+                .should().dependOnClassesThat().resideInAPackage("org.springframework.security..")
+                .allowEmptyShould(true)
+                .because("Domain models must stay decoupled from Spring Security framework types.");
+    }
+
+    private static <T extends HasAnnotations<T>> ArchCondition<T> notDeclareWildcardCrossOrigin() {
+        return new ArchCondition<>("not declare wildcard '*' origins on @CrossOrigin") {
+            @Override
+            public void check(T item, ConditionEvents events) {
+                if (!item.isAnnotatedWith(CrossOrigin.class)) {
+                    return;
+                }
+                CrossOrigin crossOrigin = item.getAnnotationOfType(CrossOrigin.class);
+                String[] origins = crossOrigin.origins();
+                String[] value = crossOrigin.value();
+                boolean hasWildcard = containsWildcard(origins)
+                        || containsWildcard(value)
+                        || (origins.length == 0 && value.length == 0);
+                if (hasWildcard) {
+                    events.add(SimpleConditionEvent.violated(
+                            item,
+                            item.toString() + " uses @CrossOrigin with default/wildcard '*' origin"));
+                }
+            }
+        };
+    }
+
+    private static boolean containsWildcard(String[] values) {
+        return values != null && Arrays.stream(values).anyMatch(s -> "*".equals(s.trim()));
     }
 
     private static ArchCondition<JavaMethod> notUseFloatingPointInSignature() {
